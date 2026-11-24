@@ -90,7 +90,7 @@ for TGX_FLAVOR in $TGX_FLAVORS; do
         no-cmp no-ec2m no-cmac \
         no-filenames"
 
-    LDFLAGS="-Wl,-z,max-page-size=16384 $EXTRA_LDFLAGS" ./Configure android-arm64 shared ${PARAMS} -U__ANDROID_API__ -D__ANDROID_API__=$ANDROID_API_LEVEL || exit 1
+    LDFLAGS="-Wl,-z,max-page-size=16384 $EXTRA_LDFLAGS" ./Configure android-arm64 shared ${PARAMS} -fstack-protector-strong -D_FORTIFY_SOURCE=2 -mbranch-protection=standard -U__ANDROID_API__ -D__ANDROID_API__=$ANDROID_API_LEVEL || exit 1
 
     sed -i.bak \
     -e 's/-O3/-O3 -ffunction-sections -fdata-sections -fno-unwind-tables -fno-asynchronous-unwind-tables/g' \
