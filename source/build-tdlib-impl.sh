@@ -10,6 +10,7 @@ TDLIB_INTERFACE=${5:-Java}
 ANDROID_API_LEVEL=${6:-33}
 ABIS=${7:-"arm64-v8a"}
 ANDROID_SDK_PACKAGE=${8:-android-37.2}
+TDLIB_FLAGS_FILE=${9:-}
 
 if [ "$ANDROID_API_LEVEL" -lt 33 ] || [ "$ABIS" != "arm64-v8a" ]; then
   echo "Only Android 13+ (API 33+) and arm64-v8a are supported" >&2
@@ -91,6 +92,8 @@ for ABI in $ABIS ; do
 
   echo "Building TDLib for $ABI at API level $ANDROID_API_LEVEL with NDK $ANDROID_NDK_VERSION..."
 
+  TDLIB_FLAGS="$TDLIB_PREFIX_MAP -mbranch-protection=standard"
+
   TDLIB_BUILD_DIR="build-$ANDROID_API_LEVEL-$ABI-$TDLIB_INTERFACE"
   mkdir -p "$TDLIB_BUILD_DIR" || exit 1
   cd "$TDLIB_BUILD_DIR"
@@ -103,7 +106,8 @@ for ABI in $ABIS ; do
         -DANDROID_ABI="$ABI" \
         -DANDROID_STL="$ANDROID_STL" \
         -DANDROID_PLATFORM="android-$ANDROID_API_LEVEL" \
-        -DCMAKE_C_FLAGS="$TDLIB_PREFIX_MAP" -DCMAKE_CXX_FLAGS="$TDLIB_PREFIX_MAP" \
+        -DCMAKE_C_FLAGS="$TDLIB_FLAGS" -DCMAKE_CXX_FLAGS="$TDLIB_FLAGS" \
+        ${TDLIB_FLAGS_FILE:+-DCMAKE_PROJECT_TdAndroid_INCLUDE="$TDLIB_FLAGS_FILE"} \
         ${TDLIB_INTERFACE_OPTION:+"$TDLIB_INTERFACE_OPTION"} || exit 1
   if [ "$TDLIB_INTERFACE" == "Java" ] || [ "$TDLIB_INTERFACE" == "JSONJava" ] ; then
     cmake --build . --target tdjni || exit 1
