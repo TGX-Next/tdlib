@@ -5,8 +5,9 @@ set -e
 OPENSSL_SOURCE_DIR=${1:-openssl}
 OPENSSL_INSTALL_DIR=${2:-build/openssl}
 TGX_FLAVORS=${3:-"latest"}
+PROFILES_DIR="$(cd "$(dirname "$0")" >/dev/null; pwd -P)/profiles"
 
-source "$(pwd)/setup.sh" || exit 1
+source "$(pwd)/setup.sh" --full || exit 1
 
 if [ ! -d "$ANDROID_SDK_ROOT" ] ; then
   echo "Error: directory \"$ANDROID_SDK_ROOT\" doesn't exist. Run ./fetch-sdk.sh first, or provide a valid path to Android SDK."
@@ -90,7 +91,22 @@ for TGX_FLAVOR in $TGX_FLAVORS; do
         no-cmp no-ec2m no-cmac \
         no-filenames"
 
-    LDFLAGS="-Wl,-z,max-page-size=16384 $EXTRA_LDFLAGS" ./Configure android-arm64 shared ${PARAMS} -fstack-protector-strong -D_FORTIFY_SOURCE=2 -mbranch-protection=standard -U__ANDROID_API__ -D__ANDROID_API__=$ANDROID_API_LEVEL || exit 1
+    # Use the ARM64 startup and messaging profile when it is available.
+    PROFILE_FLAGS=()
+    PROFILE_LDFLAGS=""
+    if [ -f "$PROFILES_DIR/openssl-arm64-v8a.profdata.gz" ]; then
+      PROFILE="$(dirname "$OPENSSL_INSTALL_DIR")/profiles/openssl-arm64-v8a.profdata"
+      mkdir -p "$(dirname "$PROFILE")"
+      gunzip -c "$PROFILES_DIR/openssl-arm64-v8a.profdata.gz" > "$PROFILE" || exit 1
+      PROFILE_FLAGS=(-flto=full "-fprofile-use=$PROFILE"
+        -mllvm -static-func-full-module-prefix=false -mllvm -disable-preinline)
+      PROFILE_LDFLAGS="-flto=full"
+    fi
+
+    LDFLAGS="-Wl,-z,max-page-size=16384 $EXTRA_LDFLAGS $PROFILE_LDFLAGS" \
+      ./Configure android-arm64 shared ${PARAMS} -fstack-protector-strong \
+      -D_FORTIFY_SOURCE=2 -mbranch-protection=standard "${PROFILE_FLAGS[@]}" \
+      -U__ANDROID_API__ -D__ANDROID_API__="$ANDROID_API_LEVEL" || exit 1
 
     sed -i.bak \
     -e 's/-O3/-O3 -ffunction-sections -fdata-sections -fno-unwind-tables -fno-asynchronous-unwind-tables/g' \
